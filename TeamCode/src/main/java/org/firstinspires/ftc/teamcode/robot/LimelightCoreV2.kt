@@ -2,12 +2,16 @@ package org.firstinspires.ftc.teamcode.robot
 
 import com.bylazar.configurables.annotations.Configurable
 import com.bylazar.telemetry.TelemetryManager
-import com.pedropathing.math.Pose
+import com.pedropathing.ftc.FTCCoordinates
+import com.pedropathing.geometry.PedroCoordinates
+import com.pedropathing.geometry.Pose
 import com.qualcomm.hardware.limelightvision.LLResult
+import com.qualcomm.hardware.limelightvision.LLResultBuilder
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit
+import org.firstinspires.ftc.teamcode.library.TimeKeep
 import org.firstinspires.ftc.teamcode.library.controller.LowPassFilter
-//import org.psilynx.psikit.core.Logger
+import org.psilynx.psikit.core.Logger
 import kotlin.math.absoluteValue
 
 class LimelightCoreV2(
@@ -28,41 +32,42 @@ class LimelightCoreV2(
         @JvmField
         var aimCooldownS = 0.2
     }
-    private var lastAimTime = 0.0//Logger.getTimestamp()
+    private var lastAimTime = Logger.getTimestamp()
 
-    private var _latestResult: LLResult? = null
-    val latestResult: LLResult? get() = _latestResult
+    private var _latestResult = LLResultBuilder.emptyResult()
+    val latestResult by ::_latestResult
 
     private var _freshResult = false
-    val freshResult: Boolean get() = _freshResult
+    val freshResult by ::_freshResult
 
-    private var _botPose = Pose(0.0, 0.0, 0.0)
-    val botPose: Pose get() = _botPose
+    private var _botPose = Pose()
+    val botPose by ::_botPose
 
-    private var _botPoseFiltered = Pose(0.0, 0.0, 0.0)
-    val botPoseFiltered: Pose get() = _botPoseFiltered
+    private var _botPoseFiltered = Pose()
+    val botPoseFiltered by ::_botPoseFiltered
 
     private var _freshBotPose = false
-    val freshBotPose: Boolean get() = _freshBotPose
+    val freshBotPose by ::_freshBotPose
 
     private var _txDeg: Double = 0.0
-    val txDeg: Double get() = _txDeg
+    val txDeg by ::_txDeg
 
     private var _freshTx = false
-    val freshTx: Boolean get() = _freshTx
+    val freshTx by ::_freshTx
 
     private var _txDegFiltered: Double = 0.0
-    val txDegFiltered: Double get() = _txDegFiltered
+    val txDegFiltered by ::_txDegFiltered
 
     private fun updateBotpose(result: LLResult) {
         val pose3d = result.botpose ?: return
-
-        // Convert FTC center-origin (-72 to +72 in) to Pedro 3.x bottom-left origin (0 to 144 in)
-        val xInches = pose3d.position.unit.toInches(pose3d.position.x) + 72.0
-        val yInches = pose3d.position.unit.toInches(pose3d.position.y) + 72.0
-        val heading = pose3d.orientation.getYaw(AngleUnit.RADIANS)
-
-        val pedroPose = Pose(xInches, yInches, heading)
+        val pedroPose = pose3d.position.unit.run {
+            Pose(
+                toInches(pose3d.position.x),
+                toInches(pose3d.position.y),
+                pose3d.orientation.getYaw(AngleUnit.RADIANS),
+                FTCCoordinates.INSTANCE
+            )
+        }.getAsCoordinateSystem(PedroCoordinates.INSTANCE)
         _botPose = pedroPose
         filterBotpose(pedroPose)
         _freshBotPose = true
@@ -70,9 +75,10 @@ class LimelightCoreV2(
 
     private fun filterBotpose(pose: Pose) {
         _botPoseFiltered = Pose(
-            LLCore2.botposeXFilter.estimate(pose.x()),
-            LLCore2.botposeYFilter.estimate(pose.y()),
-            LLCore2.botposeHFilter.estimate(pose.heading())
+            LLCore2.botposeXFilter.estimate(pose.x),
+            LLCore2.botposeYFilter.estimate(pose.y),
+            LLCore2.botposeHFilter.estimate(pose.heading),
+            pose.coordinateSystem
         )
     }
 
@@ -87,19 +93,18 @@ class LimelightCoreV2(
         _freshResult = false
         _freshBotPose = false
         _freshTx = false
-        val result = limelight3A.latestResult ?: return
-        if (!result.isValid) return
-        _latestResult = result
+        _latestResult = limelight3A.latestResult ?: return
+        if (!_latestResult.isValid) return
         _freshResult = true
 
-        updateBotpose(result)
-        updateTx(result)
+        updateBotpose(_latestResult)
+        updateTx(_latestResult)
     }
 
-    fun aimOnCooldown() = /*Logger.getTimestamp()*/ - lastAimTime < LLCore2.aimCooldownS
+    fun aimOnCooldown() = Logger.getTimestamp() - lastAimTime < LLCore2.aimCooldownS
 
     fun resetAimCooldown() {
-        lastAimTime = 0.0//Logger.getTimestamp()
+        lastAimTime = Logger.getTimestamp()
     }
 
     fun addTelemetry(telemetryManager: TelemetryManager) {
@@ -107,18 +112,18 @@ class LimelightCoreV2(
             addLine("limelight telemetry")
             addData("is connected", limelight3A.isConnected)
             addData("is running", limelight3A.isRunning)
-            addData("is result valid", latestResult?.isValid ?: false)
+            addData("is result valid", latestResult.isValid)
             addData("tx deg", txDeg)
             addData("tx filtered", txDegFiltered)
             botPose.apply {
-                addData("botpose x", x())
-                addData("botpose y", y())
-                addData("botpose heading", heading())
+                addData("botpose x", x)
+                addData("botpose y", y)
+                addData("botpose heading", heading)
             }
             botPoseFiltered.apply {
-                addData("botpose filtered x", x())
-                addData("botpose filtered y", y())
-                addData("botpose filtered heading", heading())
+                addData("botpose filtered x", x)
+                addData("botpose filtered y", y)
+                addData("botpose filtered heading", heading)
             }
         }
     }

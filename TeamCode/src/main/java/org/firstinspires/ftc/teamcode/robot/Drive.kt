@@ -8,8 +8,8 @@ import kotlin.math.sin
 class Drive(
     private val follower: Follower
 ) {
-    object DriveConfig {
-        @JvmField var slowSpeed = 0.5
+    data object DriveConfig {
+        @JvmField val slowSpeed = 0.4
     }
 
     var isSlowMode = false
@@ -17,7 +17,7 @@ class Drive(
     private var headingOffset = 0.0
 
     val heading: Double
-        get() = follower.pose().heading() - headingOffset
+        get() = follower.heading - headingOffset
 
     var distanceFromGoal = 0.0
 
@@ -25,22 +25,25 @@ class Drive(
         get() = if (isSlowMode) DriveConfig.slowSpeed else 1.0
 
     fun resetFieldCentric() {
-        headingOffset = follower.pose().heading()
+        headingOffset = follower.heading
     }
 
     fun driveFieldCentric(forward: Double, strafe: Double, rotate: Double) {
-        val headingRad = -heading
-        val rotatedForward = forward * cos(headingRad) - strafe * sin(headingRad)
-        val rotatedStrafe = forward * sin(headingRad) + strafe * cos(headingRad)
-
-        driveRobotCentric(rotatedForward, rotatedStrafe, rotate)
+        follower.setTeleOpDrive(
+            forward * currentSpeed,
+            strafe * currentSpeed,
+            rotate * currentSpeed,
+            false,
+            headingOffset
+        )
     }
 
     fun driveRobotCentric(forward: Double, strafe: Double, rotate: Double) {
-        follower.manual(
+        follower.setTeleOpDrive(
             forward * currentSpeed,
             strafe * currentSpeed,
-            rotate * currentSpeed
+            rotate * currentSpeed,
+            true
         )
     }
 }

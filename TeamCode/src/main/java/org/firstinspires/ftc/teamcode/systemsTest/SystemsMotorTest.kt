@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.DcMotorEx
 
 @TeleOp
-class IntakeTest : LinearOpMode() {
+class SystemsMotorTest : LinearOpMode() {
     override fun runOpMode() {
         val motor = hardwareMap.get(DcMotorEx::class.java, "intake")
         val motor2 = hardwareMap.get(DcMotorEx::class.java, "transfer")

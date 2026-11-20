@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.robot
 
-import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.robotcore.hardware.AnalogInput

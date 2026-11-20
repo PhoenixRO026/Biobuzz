@@ -1,12 +1,13 @@
 package org.firstinspires.ftc.teamcode.robot
 
-import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.robotcore.hardware.DcMotorEx
+import com.qualcomm.robotcore.hardware.Servo
 
 class Intake(
-    val motor : DcMotorEx
+    val motor : DcMotorEx,
+    val rampServo : Servo
 ) {
     var power
         get() = motor.power
@@ -21,4 +22,10 @@ class Intake(
     fun startIntakeCommand() : Command = instant { startIntake() }
     fun stopIntakeCommand() : Command = instant { stopIntake() }
     fun reverseIntakeCommand() : Command = instant { reverseIntake() }
+
+    fun rampUp() { rampServo.position = 0.5 }
+    fun rampDown() { rampServo.position = 0.0 }
+
+    fun rampUpCommand() : Command = instant { rampUp() }
+    fun rampDownCommand() : Command = instant { rampDown() }
 }

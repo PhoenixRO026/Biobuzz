@@ -12,7 +12,7 @@ import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.localization.FusionLocalizer
-import com.pedropathing.math.Pose
+import com.pedropathing.geometry.Pose
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.DcMotor
@@ -34,7 +34,7 @@ class Robot(
     hardwareMap: HardwareMap,
     pose: Pose = Pose(0.0, 0.0, Math.toRadians(0.0))
 ) {
-    val follower : Follower = Constants.create(hardwareMap)
+    val follower : Follower = Constants.createFollower(hardwareMap)
     val drive : Drive
     val intake : Intake
     val shooter: Shooter
@@ -49,7 +49,7 @@ class Robot(
     val convertLook: Style = Style(
         "", "#070ff5", 0.75
     )
-    /*val fusionLocalizer = follower.poseTracker.localizer as? FusionLocalizer
+    val fusionLocalizer = follower.poseTracker.localizer as? FusionLocalizer
 
     fun updateFusion() {
         if (fusionLocalizer == null) return
@@ -57,10 +57,10 @@ class Robot(
         val llResult = limelight.getNewPose() ?: return
 
         fusionLocalizer.addMeasurement(llResult.pose, llResult.timestamp)
-    }*/
+    }
 
     fun rememberPose() {
-        AutoMemory.lastAutoPose = follower.pose()
+        AutoMemory.lastAutoPose = follower.pose
     }
 
     // return true if it has a target and doesnt need odometry aiming
@@ -84,17 +84,12 @@ class Robot(
 
         // Shooter
         val motorShooterLeft = hardwareMap.get(DcMotorEx::class.java, "motorShooter1")
-        val motorShooterRight = hardwareMap.get(DcMotorEx::class.java, "motorShooter2")
         motorShooterLeft.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-        motorShooterLeft.direction = DcMotorSimple.Direction.FORWARD
+        motorShooterLeft.direction = DcMotorSimple.Direction.REVERSE
         motorShooterLeft.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
-        motorShooterRight.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-        motorShooterRight.direction = DcMotorSimple.Direction.REVERSE
-        motorShooterRight.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
-
-        val servoTurret1 = hardwareMap.get(Servo::class.java, "turretServo1")
-        val servoTurret2 = hardwareMap.get(Servo::class.java, "turretServo2")
+        val servoTurret1 = hardwareMap.get(Servo::class.java, "turretServoLeft")
+        val servoTurret2 = hardwareMap.get(Servo::class.java, "turretServoRight")
 
         val motorRB = hardwareMap.get(DcMotorEx::class.java, "motorRB")
         val voltageSensor = hardwareMap.voltageSensor.iterator().next()
@@ -105,6 +100,8 @@ class Robot(
         motorIntake.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         motorIntake.direction = DcMotorSimple.Direction.REVERSE
         motorIntake.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
+
+        val rampServo = hardwareMap.get(Servo::class.java, "rampServo")
 
         // Transfer
         val motorTransfer = hardwareMap.get(DcMotorEx::class.java, "transfer")
@@ -119,21 +116,20 @@ class Robot(
         drive = Drive(follower)
 
         shooter = Shooter(
-            motorRhino = motorShooterLeft,
-            motorGecko = motorShooterRight,
+            motor = motorShooterLeft,
             servo1 = servoTurret1,
             servo2 = servoTurret2,
             finger = finger,
             voltageSensor = voltageSensor,
-            motorEncoder_Rhino = motorShooterLeft,
-            motorEncoder_Gecko = motorShooterRight,
+            motorEncoder = motorShooterLeft,
         )
         transfer = Transfer(
             motor = motorTransfer,
             distanceSensor = distanceSensor
         )
         intake = Intake(
-            motor = motorIntake
+            motor = motorIntake,
+            rampServo = rampServo
         )
         limelight = Limelight(
             camera = camera
@@ -142,48 +138,75 @@ class Robot(
             limelight3A = camera
         )
 
-        shooter.targetRpm_Rhino = 0.0
-        shooter.motorPower_Rhino = 0.0
         intake.stopIntake()
         transfer.stopTransfer()
     }
-    enum class Side { RED, BLUE}
+    enum class Alliance { RED, BLUE }
+    enum class Side { TOP, BOTTOM }
 
-    var BlueGoal = Pose(10.0, 135.0)
-    var RedGoal = Pose(134.0, 135.0)
+    var BlueGoalTop = Pose(10.0, 135.0)
+    var BlueGoalBottom = Pose(10.0, 135.0)
+    var RedGoalTop = Pose(84.0, 58.0)
+    var RedGoalBottom = Pose(58.0, 58.0)
 
-    fun distanceFromGoal(side : Side) : Double {
+    fun distanceFromGoal(side : Alliance) : Double {
         val goal : Pose
+        val pos = follower.pose
 
-        if (side == Side.RED)
-            goal = RedGoal
-        else
-            goal = BlueGoal
+        if (side == Alliance.RED) {
+            if (pos.y > 72.0) {
+                goal = RedGoalTop
+            }
+            else {
+                goal = RedGoalBottom
+            }
+        }
+        else {
+            if (pos.y > 72.0) {
+                goal = BlueGoalTop
+            }
+            else {
+                goal = BlueGoalBottom
+            }
+        }
 
-        val d = sqrt((follower.pose().x() - goal.x()).pow(2) + (follower.pose().y() - goal.y()).pow(2)) * 2.54 - 12
+        val d = sqrt((pos.x - goal.x).pow(2) + (pos.y - goal.y).pow(2)) * 2.54 - 12
         drive.distanceFromGoal = d
         return d
     }
 
-    fun neededTurretAngle(side : Side) : Double {
+    fun neededTurretAngle(side : Alliance) : Double {
         val goal : Pose
+        val pos = follower.pose
 
-        if (side == Side.RED)
-            goal = RedGoal
-        else
-            goal = BlueGoal
+        if (side == Alliance.RED) {
+            if (pos.y > 72.0) {
+                goal = RedGoalTop
+            }
+            else {
+                goal = RedGoalBottom
+            }
+        }
+        else {
+            if (pos.y > 72.0) {
+                goal = BlueGoalTop
+            }
+            else {
+                goal = BlueGoalBottom
+            }
+        }
 
 
-        val robotHeading = Math.toDegrees(follower.pose().heading())
+        val robotHeading = Math.toDegrees(follower.pose.heading)
 
 
         val normalAngle = 180.0 * robotHeading.sign * (-1) + robotHeading
         val offset = 67.026.mmToInch()
 
-        val newRobotPose = Pose(follower.pose().x() + offset * cos(normalAngle.degToRad()), follower.pose().y() + offset * sin(normalAngle.degToRad()), robotHeading)
+        val newRobotPose = Pose(follower.pose.x + offset * cos(normalAngle.degToRad()), follower.pose.y + offset * sin(normalAngle.degToRad()), robotHeading)
 
-        val dx = goal.x() - newRobotPose.x()
-        val dy = goal.y() - newRobotPose.y()
+        val dx = goal.x - newRobotPose.x
+        val dy = goal.y - newRobotPose.y
 
         val robotAngle = Math.toDegrees(atan2(dy, dx))
 
@@ -199,7 +222,7 @@ class Robot(
         return -turretAngle
     }
 
-    fun updateHeading(side: Side) {
+    fun updateHeading(side: Alliance) {
         val angle = neededTurretAngle(side)
 
         if (!angle.isFinite()) {
@@ -209,7 +232,7 @@ class Robot(
         shooter.turretGoToAngle(angle.coerceIn(-90.0, 90.0))
     }
 
-    fun updateHeadingLL(side: Side) {
+    fun updateHeadingLL(side: Alliance) {
         val llAimGood = updateLLAim()
         if (!llAimGood) {
             updateHeading(side)
@@ -267,7 +290,22 @@ class Robot(
             transfer.slowTransferCommand(),
         )
 
-
+    fun shootBalls(rpm : Double = 3700.0) : Command = sequential(
+        parallel(
+            shooter.goToRpmCommand(rpm),
+            shooter.openFingerCommand(),
+        ),
+        waitMs(200.0),
+        allStartCommand(),
+        waitMs(350.0),
+        intake.stopIntakeCommand(),
+        waitMs(200.0),
+        parallel(
+            transfer.stopTransferCommand(),
+            shooter.closeFingerCommand(),
+            shooter.goToRpmCommand(0.0)
+        )
+    )
 
     fun ejectBalls() : Command = sequential(
         intake.reverseIntakeCommand(),

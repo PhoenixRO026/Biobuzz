@@ -1,14 +1,15 @@
 package org.firstinspires.ftc.teamcode.robot
 
+import com.pedropathing.ftc.FTCCoordinates
+import com.pedropathing.ftc.PoseConverter
+import com.pedropathing.geometry.PedroCoordinates
+import com.pedropathing.geometry.Pose
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D
-import com.pedropathing.math.Pose
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
-import kotlin.math.PI
 
 class Limelight(
-    val camera : Limelight3A
+    val camera: Limelight3A,
 ) {
     var headingErrorDeg: Double = 0.0
         private set
@@ -19,7 +20,7 @@ class Limelight(
     var aprilTagDistance: Double = 0.0
         private set
 
-    var limelightPose: Pose = Pose(0.0, 0.0, 0.0)
+    var limelightPose : Pose = Pose(0.0, 0.0, 0.0)
         private set
 
     var limelightPoseValid: Boolean = false
@@ -40,17 +41,14 @@ class Limelight(
 
         val variance = result.stddevMt1
 
-        val posInInches = botpose.position.toUnit(DistanceUnit.INCH)
-
-        val ftcX = posInInches.x
-        val ftcY = posInInches.y
-        val ftcHeading = botpose.orientation.getYaw(AngleUnit.RADIANS)
-
-        val pose = Pose(
-            ftcY + 72.0,
-            72.0 - ftcX,
-            ftcHeading - (PI / 2.0)
-        )
+        val pose = botpose.position.unit.run {
+            Pose(
+                toInches(botpose.position.x),
+                toInches(botpose.position.y),
+                botpose.orientation.getYaw(AngleUnit.RADIANS),
+                FTCCoordinates.INSTANCE
+            )
+        }.getAsCoordinateSystem(PedroCoordinates.INSTANCE)
 
         val timestamp = result.controlHubTimeStamp
 
@@ -91,15 +89,11 @@ class Limelight(
             pose.orientation.getYaw(AngleUnit.RADIANS)
         )
 
-        val xInches = pose.position.unit.toInches(pose.position.x)
-        val yInches = pose.position.unit.toInches(pose.position.y)
-        val yawRad = pose.orientation.getYaw(AngleUnit.RADIANS)
-
-
-        limelightPose = Pose(
-            xInches + 72.0,
-            yInches + 72.0,
-            yawRad
+        limelightPose = PoseConverter.pose2DToPose(
+            ftcPose,
+            FTCCoordinates.INSTANCE
+        ).getAsCoordinateSystem(
+            PedroCoordinates.INSTANCE
         )
         limelightPoseValid = true
     }

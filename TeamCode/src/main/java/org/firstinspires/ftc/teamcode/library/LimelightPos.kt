@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.library
 
-import com.pedropathing.math.Pose
+import com.pedropathing.geometry.Pose
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -13,23 +13,22 @@ fun limelightToRobotPos(limelightPose: Pose, turretHeadingDiff: Double): Pose {
 
 // turret to robot
 fun Pose.toRobotPose(): Pose {
-    // Rotate the turret offset by the robot's heading
-    val offsetX = turretOffsetFromRobot * cos(this.heading())
-    val offsetY = turretOffsetFromRobot * sin(this.heading())
-
-    // Add offset to current pose
-    return Pose(this.x() + offsetX, this.y() + offsetY, this.heading())
+    val offsetPos = Pose(
+        turretOffsetFromRobot,
+        0.0,
+        0.0,
+        this.coordinateSystem
+    ).rotate(this.heading, false)
+    return this.plus(offsetPos)
 }
 
 // limelight to turret
-
 fun Pose.toTurretPos(turretHeadingDiff: Double): Pose {
-    val offsetX = -limelightOffsetFromTurret * cos(this.heading())
-    val offsetY = -limelightOffsetFromTurret * sin(this.heading())
-
-    return Pose(
-        this.x() + offsetX,
-        this.y() + offsetY,
-        this.heading() - turretHeadingDiff
-    )
+    val offsetPose = Pose(
+        -limelightOffsetFromTurret,
+        0.0,
+        -turretHeadingDiff,
+        this.coordinateSystem
+    ).rotate(this.heading, false)
+    return this.plus(offsetPose)
 }
