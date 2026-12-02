@@ -98,7 +98,7 @@ class Robot(
         // Intake
         val motorIntake = hardwareMap.get(DcMotorEx::class.java, "intake")
         motorIntake.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-        motorIntake.direction = DcMotorSimple.Direction.REVERSE
+        motorIntake.direction = DcMotorSimple.Direction.FORWARD
         motorIntake.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
         val rampServo = hardwareMap.get(Servo::class.java, "rampServo")
@@ -106,7 +106,7 @@ class Robot(
         // Transfer
         val motorTransfer = hardwareMap.get(DcMotorEx::class.java, "transfer")
         motorTransfer.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-        motorTransfer.direction = DcMotorSimple.Direction.REVERSE
+        motorTransfer.direction = DcMotorSimple.Direction.FORWARD
         motorTransfer.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
         val finger = hardwareMap.get(Servo::class.java, "finger")
@@ -142,11 +142,10 @@ class Robot(
         transfer.stopTransfer()
     }
     enum class Alliance { RED, BLUE }
-    enum class Side { TOP, BOTTOM }
 
-    var BlueGoalTop = Pose(10.0, 135.0)
-    var BlueGoalBottom = Pose(10.0, 135.0)
-    var RedGoalTop = Pose(84.0, 58.0)
+    var BlueGoalTop = Pose(84.0, 84.0)
+    var BlueGoalBottom = Pose(84.0, 58.0)
+    var RedGoalTop = Pose(58.0, 84.0)
     var RedGoalBottom = Pose(58.0, 58.0)
 
     fun distanceFromGoal(side : Alliance) : Double {
@@ -277,17 +276,12 @@ class Robot(
         transfer.stopTransferCommand()
     )
 
-    fun intakeBalls(time: Double = 2500.0): Command =
+    fun intakeBalls(): Command =
         sequential (
             shooter.closeFingerCommand(),
             waitMs(100.0),
             intake.startIntakeCommand(),
             transfer.startTransferCommand(),
-            race (
-                waitUntil { transfer.isBallPresent() },
-                waitMs(2000.0)
-            ),
-            transfer.slowTransferCommand(),
         )
 
     fun shootBalls(rpm : Double = 3700.0) : Command = sequential(
@@ -297,9 +291,9 @@ class Robot(
         ),
         waitMs(200.0),
         allStartCommand(),
-        waitMs(350.0),
+        waitMs(1000.0),
         intake.stopIntakeCommand(),
-        waitMs(200.0),
+        waitMs(1000.0),
         parallel(
             transfer.stopTransferCommand(),
             shooter.closeFingerCommand(),

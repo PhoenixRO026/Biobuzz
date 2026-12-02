@@ -10,7 +10,6 @@ class SystemsMotorTest : LinearOpMode() {
         val motor = hardwareMap.get(DcMotorEx::class.java, "intake")
         val motor2 = hardwareMap.get(DcMotorEx::class.java, "transfer")
         val motor3 = hardwareMap.get(DcMotorEx::class.java, "motorShooter1")
-        val motor4 = hardwareMap.get(DcMotorEx::class.java, "motorShooter2")
 
         waitForStart()
 
@@ -25,15 +24,15 @@ class SystemsMotorTest : LinearOpMode() {
                 motor2.power = 0.0
             }
             if (gamepad1.dpad_up) {
-                motor3.power = 0.6
+                motor.power = 1.0
             }
             if (gamepad1.dpad_down) {
-                motor3.power = -0.6
+                motor.power = -1.0
             }
             else {
-                motor3.power = 0.0
+                motor.power = 0.0
             }
-            motor4.power = gamepad1.left_trigger.toDouble() - gamepad1.right_trigger.toDouble()
+            motor3.power = gamepad1.left_trigger.toDouble() - gamepad1.right_trigger.toDouble()
         }
     }
 }

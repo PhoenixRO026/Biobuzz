@@ -4,11 +4,14 @@ import com.bylazar.telemetry.PanelsTelemetry
 import com.pedropathing.geometry.Pose
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
+import com.pedropathing.ivy.commands.Commands.waitUntil
+import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.auto.AutoMemory
 import org.firstinspires.ftc.teamcode.library.TimeKeep
 import org.firstinspires.ftc.teamcode.library.buttons.ButtonReader
+import org.firstinspires.ftc.teamcode.library.buttons.ToggleButtonReader
 import org.firstinspires.ftc.teamcode.pedro.DrawingClone
 import org.firstinspires.ftc.teamcode.robot.Robot
 
@@ -25,16 +28,20 @@ open class DsimIRL : LinearOpMode() {
 
         robot.limelight.setPipeline(pipeline)
 
-        val intakeBalls = ButtonReader { gamepad1.right_bumper }
-        val ejectBalls = ButtonReader { gamepad1.dpad_left }
-        val shootBalls = ButtonReader { gamepad1.x }
-        val stopIntake = ButtonReader { gamepad1.left_bumper }
-        val rpmToRest = ButtonReader { gamepad1.dpad_up }
-        val startShooter = ButtonReader { gamepad1.dpad_down }
-        val resetOdo = ButtonReader { gamepad2.x  }
-        val buttons = listOf(intakeBalls, ejectBalls, shootBalls, rpmToRest, stopIntake, startShooter, resetOdo)
+        val ejectBalls = ButtonReader { gamepad1.b }
+        val intakeButton = ButtonReader { gamepad1.left_trigger_pressed }
+        val shootBalls = ButtonReader { gamepad1.left_stick_button }
+        val rpmToRest = ButtonReader { gamepad1.a }
+        val startShooter = ButtonReader { gamepad1.dpad_left }
+        val resetOdo = ButtonReader { gamepad2.dpad_down  }
+        val ramp = ToggleButtonReader({gamepad1.left_bumper} )
+        val buttons = listOf( ejectBalls, intakeButton, shootBalls, rpmToRest, ramp, startShooter, resetOdo)
         val timeKeep = TimeKeep()
 
+        val intake : Command = sequential (
+            robot.intakeBalls(),
+            waitUntil {intakeButton.wasJustReleased()}
+        )
         waitForStart()
 
         var driverCommand : Command? = null
@@ -69,7 +76,7 @@ open class DsimIRL : LinearOpMode() {
             robot.drive.driveFieldCentric(
                 -gamepad1.left_stick_y.toDouble(),
                 -gamepad1.left_stick_x.toDouble(),
-                -gamepad1.right_stick_x.toDouble()
+                gamepad1.right_stick_x.toDouble()
             )
             if (gamepad1.y) {
                 robot.drive.resetFieldCentric()
@@ -77,11 +84,15 @@ open class DsimIRL : LinearOpMode() {
 
             // Systems
 
-            if (intakeBalls.wasJustPressed()) {
-                robot.intakeBalls().schedule()
+            if (ramp.state) {
+                robot.intake.rampDown()
             }
-            if (stopIntake.wasJustPressed()) {
-                robot.allStopCommand().schedule()
+            else {
+                robot.intake.rampUp()
+            }
+
+            if (gamepad1.left_trigger_pressed) {
+                intake.schedule()
             }
 
             if (shootBalls.wasJustPressed()) {
@@ -93,7 +104,7 @@ open class DsimIRL : LinearOpMode() {
             }
 
             if (startShooter.wasJustPressed()) {
-                robot.shooter.goToRpm(4000.0)
+                robot.shooter.goToRpm(3000.0)
             }
             if (rpmToRest.wasJustPressed()) {
                 robot.shooter.goToRpm(0.0)

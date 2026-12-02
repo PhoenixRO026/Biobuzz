@@ -14,10 +14,10 @@ class ServoSync : LinearOpMode() {
         waitForStart()
         while (opModeIsActive()) {
             timekeep.resetDeltaTime()
-            if (gamepad1.right_trigger_pressed) {
+            if (gamepad1.right_trigger >= 0.2) {
                 servoLeft.position += 0.01 * timekeep.deltaTime.asS
             }
-            if (gamepad1.left_trigger_pressed) {
+            if (gamepad1.left_trigger >= 0.2) {
                 servoLeft.position -= 0.01 * timekeep.deltaTime.asS
             }
             if (gamepad1.right_bumper) {

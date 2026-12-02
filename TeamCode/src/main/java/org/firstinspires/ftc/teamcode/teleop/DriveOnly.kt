@@ -30,10 +30,8 @@ class DriveOnly : LinearOpMode() {
             robot.drive.driveFieldCentric(
                 -gamepad1.left_stick_y.toDouble(),
                 -gamepad1.left_stick_x.toDouble(),
-                -gamepad1.right_stick_x.toDouble()
+                gamepad1.right_stick_x.toDouble()
             )
-
-            if (DriveOnlyConfig.telemetryDisabled) continue
 
             panelsTelemetry.addData("heading deg", Math.toDegrees(robot.drive.heading))
             panelsTelemetry.update(telemetry)
