@@ -38,8 +38,8 @@ class Shooter(
         @JvmField var maxFinalDegrees = servoRange * gearRatio // 324
         @JvmField var targetRpmTolerance = 50.0
 
-        @JvmField var fingerOpen = 0.0
-        @JvmField var fingerClose = 1.0
+        @JvmField var fingerOpen = 0.2711
+        @JvmField var fingerClose = 0.5
     }
 
     fun servoToDeg(servoPos: Double): Double {

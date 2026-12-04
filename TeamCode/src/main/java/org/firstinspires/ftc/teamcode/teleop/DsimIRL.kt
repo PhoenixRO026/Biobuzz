@@ -29,7 +29,7 @@ open class DsimIRL : LinearOpMode() {
         robot.limelight.setPipeline(pipeline)
 
         val ejectBalls = ButtonReader { gamepad1.b }
-        val intakeButton = ButtonReader { gamepad1.left_trigger_pressed }
+        val intakeButton = ToggleButtonReader ({ gamepad1.left_trigger_pressed } )
         val shootBalls = ButtonReader { gamepad1.left_stick_button }
         val rpmToRest = ButtonReader { gamepad1.a }
         val startShooter = ButtonReader { gamepad1.dpad_left }
@@ -38,10 +38,7 @@ open class DsimIRL : LinearOpMode() {
         val buttons = listOf( ejectBalls, intakeButton, shootBalls, rpmToRest, ramp, startShooter, resetOdo)
         val timeKeep = TimeKeep()
 
-        val intake : Command = sequential (
-            robot.intakeBalls(),
-            waitUntil {intakeButton.wasJustReleased()}
-        )
+
         waitForStart()
 
         var driverCommand : Command? = null
@@ -91,12 +88,15 @@ open class DsimIRL : LinearOpMode() {
                 robot.intake.rampUp()
             }
 
-            if (gamepad1.left_trigger_pressed) {
-                intake.schedule()
+            if (intakeButton.state) {
+                robot.allStartCommand().schedule()
+            }
+            else if (intakeButton.stateJustChanged()){
+                robot.allStopCommand().schedule()
             }
 
             if (shootBalls.wasJustPressed()) {
-                robot.shootBalls(targetRpm).schedule()
+                robot.shootBalls(3200.0).schedule()
             }
 
             if (ejectBalls.wasJustPressed()) {
@@ -136,6 +136,9 @@ open class DsimIRL : LinearOpMode() {
             panelsTelemetry.addData("calculated rpm", targetRpm)
             panelsTelemetry.addData("distance camera", robot.limelight.aprilTagDistance)
             panelsTelemetry.addData("distance odometry", robot.distanceFromGoal(side))
+            panelsTelemetry.addData("debug all start", Scheduler.isRunning(robot.allStartCommand()))
+            panelsTelemetry.addData("debug all start", Scheduler.isRunning(robot.shootBalls()))
+
             panelsTelemetry.update(telemetry)
         }
     }

@@ -85,13 +85,13 @@ class Robot(
         // Shooter
         val motorShooterLeft = hardwareMap.get(DcMotorEx::class.java, "motorShooter1")
         motorShooterLeft.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-        motorShooterLeft.direction = DcMotorSimple.Direction.REVERSE
+        motorShooterLeft.direction = DcMotorSimple.Direction.FORWARD
         motorShooterLeft.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
         val servoTurret1 = hardwareMap.get(Servo::class.java, "turretServoLeft")
         val servoTurret2 = hardwareMap.get(Servo::class.java, "turretServoRight")
 
-        val motorRB = hardwareMap.get(DcMotorEx::class.java, "motorRB")
+        val motorLF = hardwareMap.get(DcMotorEx::class.java, "motorLF")
         val voltageSensor = hardwareMap.voltageSensor.iterator().next()
 
 
@@ -121,7 +121,7 @@ class Robot(
             servo2 = servoTurret2,
             finger = finger,
             voltageSensor = voltageSensor,
-            motorEncoder = motorShooterLeft,
+            motorEncoder = motorLF,
         )
         transfer = Transfer(
             motor = motorTransfer,
