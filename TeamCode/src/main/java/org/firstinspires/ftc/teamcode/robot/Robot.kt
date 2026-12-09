@@ -92,7 +92,9 @@ class Robot(
         val servoTurret2 = hardwareMap.get(Servo::class.java, "turretServoRight")
 
         val motorLF = hardwareMap.get(DcMotorEx::class.java, "motorLF")
+        motorLF.direction = DcMotorSimple.Direction.REVERSE
         val voltageSensor = hardwareMap.voltageSensor.iterator().next()
+
 
 
         // Intake
@@ -110,7 +112,7 @@ class Robot(
         motorTransfer.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
 
         val finger = hardwareMap.get(Servo::class.java, "finger")
-        finger.scaleRange(0.4, 0.609)
+        finger.scaleRange(0.0, 1.0)
         val distanceSensor = hardwareMap.get(AnalogInput::class.java, "distanceSensor")
 
         drive = Drive(follower)
@@ -274,6 +276,18 @@ class Robot(
     fun allStopCommand() : Command = parallel(
         intake.stopIntakeCommand(),
         transfer.stopTransferCommand()
+    )
+
+    fun intakeStartTeleCommand() : Command = parallel(
+        intake.startIntakeCommand(),
+        transfer.startTransferCommand(),
+        shooter.closeFingerCommand()
+    )
+
+    fun intakeStopTeleCommand() : Command = parallel(
+        intake.stopIntakeCommand(),
+        transfer.stopTransferCommand(),
+        shooter.openFingerCommand()
     )
 
     fun intakeBalls(): Command =

@@ -89,10 +89,10 @@ open class DsimIRL : LinearOpMode() {
             }
 
             if (intakeButton.state) {
-                robot.allStartCommand().schedule()
+                robot.intakeStartTeleCommand().schedule()
             }
             else if (intakeButton.stateJustChanged()){
-                robot.allStopCommand().schedule()
+                robot.intakeStopTeleCommand().schedule()
             }
 
             if (shootBalls.wasJustPressed()) {
@@ -104,7 +104,7 @@ open class DsimIRL : LinearOpMode() {
             }
 
             if (startShooter.wasJustPressed()) {
-                robot.shooter.goToRpm(3000.0)
+                robot.shooter.goToRpm(1500.0)
             }
             if (rpmToRest.wasJustPressed()) {
                 robot.shooter.goToRpm(0.0)
