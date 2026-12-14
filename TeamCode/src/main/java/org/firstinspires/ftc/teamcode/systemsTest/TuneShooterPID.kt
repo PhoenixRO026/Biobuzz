@@ -15,19 +15,19 @@ class TuneShooterPID : LinearOpMode() {
     object ShooterTuningConfig {
         @JvmField
         var controller_Rhino = PIDController(
-            kP = 0.0015,
+            kP = 0.0025,
             kD = 0.00001,
             kI = 0.00,
             stabilityThreshold = 50.0
         )
-        @JvmField var kS_Rhino = 1.55
-        @JvmField var kV_Rhino = 0.002267
+        @JvmField var kS_Rhino = 1.05
+        @JvmField var kV_Rhino = 0.00178
         @JvmField var targetRpm_Rhino = 1000.0
     }
 
     override fun runOpMode() {
         val panelsTelemetry = PanelsTelemetry.telemetry
-        val motorRhino = hardwareMap.get(DcMotorEx::class.java, "motorShooter2")
+        val motorRhino = hardwareMap.get(DcMotorEx::class.java, "motorShooter1")
         motorRhino.zeroPowerBehavior = DcMotor.ZeroPowerBehavior.FLOAT
 
 

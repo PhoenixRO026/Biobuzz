@@ -26,13 +26,13 @@ class Shooter(
     object ShooterConfig {
         @JvmField
         var controllerRpm = PIDController(
-            kP = 0.0015,
+            kP = 0.0025,
             kD = 0.00,
             kI = 0.00,
             stabilityThreshold = 50.0
         )
-        @JvmField var kS = 1.4
-        @JvmField var kV = 0.002267
+        @JvmField var kS = 1.05
+        @JvmField var kV = 0.00178
         @JvmField var servoRange = 360.0
         @JvmField var gearRatio = 1.0
         @JvmField var maxFinalDegrees = servoRange * gearRatio // 324

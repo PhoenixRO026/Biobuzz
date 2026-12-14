@@ -11,7 +11,12 @@ class ServoSync : LinearOpMode() {
         val servoLeft = hardwareMap.get(Servo::class.java, "turretServoLeft")
         val servoRight = hardwareMap.get(Servo::class.java, "turretServoRight")
         val timekeep = TimeKeep()
+
         waitForStart()
+
+        servoLeft.position = 0.5
+        servoRight.position = 0.5
+
         while (opModeIsActive()) {
             timekeep.resetDeltaTime()
             if (gamepad1.right_trigger >= 0.2) {

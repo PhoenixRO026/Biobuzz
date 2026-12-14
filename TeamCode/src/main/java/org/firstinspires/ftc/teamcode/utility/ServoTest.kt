@@ -11,6 +11,9 @@ class ServoTest : LinearOpMode() {
         val servo = hardwareMap.get(Servo::class.java, "finger")
         val timekeep = TimeKeep()
         waitForStart()
+
+        servo.position = 0.5
+
         while (opModeIsActive()) {
             timekeep.resetDeltaTime()
             if (gamepad1.right_trigger_pressed) {
