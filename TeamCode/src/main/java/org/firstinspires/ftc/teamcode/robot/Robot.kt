@@ -7,9 +7,7 @@ import com.pedropathing.follower.Follower
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
-import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.parallel
-import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.localization.FusionLocalizer
 import com.pedropathing.geometry.Pose
@@ -176,6 +174,14 @@ class Robot(
         return d
     }
 
+    fun decideRpm(side : Alliance) {
+        if (shooter.shooterState) {
+            shooter.goToRpm(shooter.neededRpm(distanceFromGoal(side)))
+        } else {
+            shooter.goToRpm(2000.0)
+        }
+    }
+
     fun neededTurretAngle(side : Alliance) : Double {
         val goal : Pose
         val pos = follower.pose
@@ -278,15 +284,20 @@ class Robot(
         transfer.stopTransferCommand()
     )
 
-    fun intakeStartTeleCommand() : Command = parallel(
-        intake.startIntakeCommand(),
-        transfer.startTransferCommand(),
-        shooter.closeFingerCommand()
+    fun intakeStartTeleCommand() : Command = sequential(
+        shooter.closeFingerCommand(),
+        waitMs(100.0),
+        parallel(
+            intake.startIntakeCommand(),
+            transfer.startTransferCommand(),
+        )
     )
 
-    fun intakeStopTeleCommand() : Command = parallel(
+    fun intakeStopTeleCommand() : Command = sequential(
+        parallel(
         intake.stopIntakeCommand(),
         transfer.stopTransferCommand(),
+        ),
         shooter.openFingerCommand()
     )
 
@@ -298,21 +309,22 @@ class Robot(
             transfer.startTransferCommand(),
         )
 
-    fun shootBalls(rpm : Double = 3700.0) : Command = sequential(
+    fun shootStart() : Command = sequential(
         parallel(
-            shooter.goToRpmCommand(rpm),
-            shooter.openFingerCommand(),
+            shooter.startShootingCommand(),
+            shooter.waitForRpm(),
+        shooter.openFingerCommand(),
         ),
-        waitMs(200.0),
         allStartCommand(),
-        waitMs(1000.0),
-        intake.stopIntakeCommand(),
-        waitMs(1000.0),
+    )
+
+    fun shootStop() : Command = sequential(
         parallel(
-            transfer.stopTransferCommand(),
+            shooter.stopShootingCommand(),
+            allStopCommand(),
             shooter.closeFingerCommand(),
-            shooter.goToRpmCommand(0.0)
-        )
+        ),
+        shooter.closeFingerCommand()
     )
 
     fun ejectBalls() : Command = sequential(

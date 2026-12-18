@@ -13,6 +13,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor
 import org.firstinspires.ftc.teamcode.library.controller.PIDController
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.time.Instant
 
 class Shooter(
     val motor : DcMotorEx,
@@ -38,9 +39,10 @@ class Shooter(
         @JvmField var maxFinalDegrees = servoRange * gearRatio // 324
         @JvmField var targetRpmTolerance = 50.0
 
-        @JvmField var fingerOpen = 0.2267
-        @JvmField var fingerClose = 0.4711
+        @JvmField var fingerOpen = 0.6683
+        @JvmField var fingerClose = 0.4567
     }
+    var shooterState = false
 
     fun servoToDeg(servoPos: Double): Double {
         return (servoPos - 0.5) * ShooterConfig.maxFinalDegrees
@@ -112,6 +114,8 @@ class Shooter(
         return busy
     }
 
+    fun waitForRpm() : Command = waitUntil { !shooterBusy() }
+
     fun goToRpm(rpm : Double) {
         targetRpm = rpm
     }
@@ -149,4 +153,11 @@ class Shooter(
         }
         return autoRpm
     }
+
+    fun startShooting() { shooterState = true }
+    fun stopShooting() { shooterState = false }
+
+    fun startShootingCommand() : Command = instant { startShooting() }
+    fun stopShootingCommand() : Command = instant { stopShooting() }
+
 }

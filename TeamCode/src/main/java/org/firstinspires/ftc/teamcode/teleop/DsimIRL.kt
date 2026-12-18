@@ -4,8 +4,6 @@ import com.bylazar.telemetry.PanelsTelemetry
 import com.pedropathing.geometry.Pose
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
-import com.pedropathing.ivy.commands.Commands.waitUntil
-import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.auto.AutoMemory
@@ -29,8 +27,8 @@ open class DsimIRL : LinearOpMode() {
         robot.limelight.setPipeline(pipeline)
 
         val ejectBalls = ButtonReader { gamepad1.b }
-        val intakeButton = ToggleButtonReader ({ gamepad1.left_trigger_pressed } )
-        val shootBalls = ButtonReader { gamepad1.left_stick_button }
+        val intakeButton = ButtonReader ({ gamepad1.left_trigger_pressed } )
+        val shootBalls = ButtonReader { gamepad1.right_trigger_pressed }
         val rpmToRest = ButtonReader { gamepad1.a }
         val startShooter = ButtonReader { gamepad1.dpad_left }
         val resetOdo = ButtonReader { gamepad2.dpad_down  }
@@ -63,13 +61,6 @@ open class DsimIRL : LinearOpMode() {
 
             /// Drive
 
-            if (gamepad1.left_trigger >= 0.2) {
-                robot.drive.isSlowMode = true
-            }
-            else {
-                robot.drive.isSlowMode = false
-            }
-
             robot.drive.driveFieldCentric(
                 -gamepad1.left_stick_y.toDouble(),
                 -gamepad1.left_stick_x.toDouble(),
@@ -88,26 +79,20 @@ open class DsimIRL : LinearOpMode() {
                 robot.intake.rampUp()
             }
 
-            if (intakeButton.state) {
+            if (shootBalls.wasJustPressed()) {
+                robot.shootStart().schedule()
+            } else if (shootBalls.wasJustReleased()) {
+                robot.shootStop().schedule()
+            } else if (intakeButton.wasJustPressed()) {
                 robot.intakeStartTeleCommand().schedule()
-            }
-            else if (intakeButton.stateJustChanged()){
+            } else if (intakeButton.wasJustReleased()){
                 robot.intakeStopTeleCommand().schedule()
             }
 
-            if (shootBalls.wasJustPressed()) {
-                robot.shootBalls(3200.0).schedule()
-            }
+
 
             if (ejectBalls.wasJustPressed()) {
                 robot.ejectBalls().schedule()
-            }
-
-            if (startShooter.wasJustPressed()) {
-                robot.shooter.goToRpm(1500.0)
-            }
-            if (rpmToRest.wasJustPressed()) {
-                robot.shooter.goToRpm(0.0)
             }
 
             robot.updateHeading(side)
@@ -116,6 +101,7 @@ open class DsimIRL : LinearOpMode() {
                 robot.resetRobotPose()
             }
 
+            robot.decideRpm(side)
             robot.shooter.updateRpm(timeKeep.deltaTime)
 
             DrawingClone.drawDebug(robot.follower)
@@ -124,20 +110,24 @@ open class DsimIRL : LinearOpMode() {
 
             panelsTelemetry.addData("rpm", robot.shooter.currentRpm)
             panelsTelemetry.addData("target rpm", robot.shooter.targetRpm)
-            panelsTelemetry.addData("shooter rpm", robot.shooter.shooterPower)
+            panelsTelemetry.addData("shooter power", robot.shooter.shooterPower)
+            panelsTelemetry.addData("calculated rpm", targetRpm)
+            panelsTelemetry.addLine("-----------------------------------------")
             panelsTelemetry.addData("turret heading error", robot.limelight.headingErrorDeg)
             panelsTelemetry.addData("robot heading", Math.toDegrees(robot.follower.pose.heading))
             panelsTelemetry.addData("turret heading", robot.shooter.turretAngle)
             panelsTelemetry.addData("needed angle", robot.neededTurretAngle(side))
             panelsTelemetry.addData("turret position", robot.shooter.servo1.position)
+            panelsTelemetry.addLine("-----------------------------------------")
             panelsTelemetry.addData("power intake", robot.intake.power)
             panelsTelemetry.addData("power transfer", robot.transfer.power)
+            panelsTelemetry.addLine("-----------------------------------------")
             panelsTelemetry.addData("sensor distance", robot.transfer.distance)
-            panelsTelemetry.addData("calculated rpm", targetRpm)
             panelsTelemetry.addData("distance camera", robot.limelight.aprilTagDistance)
             panelsTelemetry.addData("distance odometry", robot.distanceFromGoal(side))
+            panelsTelemetry.addLine("-----------------------------------------")
             panelsTelemetry.addData("debug all start", Scheduler.isRunning(robot.allStartCommand()))
-            panelsTelemetry.addData("debug all start", Scheduler.isRunning(robot.shootBalls()))
+            panelsTelemetry.addData("debug shoot start", Scheduler.isRunning(robot.shootStart()))
 
             panelsTelemetry.update(telemetry)
         }

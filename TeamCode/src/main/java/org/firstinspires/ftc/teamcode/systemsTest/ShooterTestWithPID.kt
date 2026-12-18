@@ -26,8 +26,16 @@ class ShooterTestWithPID : LinearOpMode() {
         while (opModeIsActive()) {
             timeKeep.resetDeltaTime()
             robot.shooter.goToRpm(TestConfig.targetRpm)
-            robot.transfer.power = gamepad1.left_trigger.toDouble() - gamepad1.right_trigger.toDouble()
-            robot.intake.power = gamepad1.left_trigger.toDouble() - gamepad1.right_trigger.toDouble()
+            if(gamepad1.right_trigger_pressed) {
+                robot.transfer.power = 1.0
+                robot.intake.power = 1.0
+            } else if (gamepad1.left_trigger_pressed) {
+                robot.transfer.power = -1.0
+                robot.intake.power = -1.0
+            } else {
+                robot.transfer.power = 0.0
+                robot.intake.power = 0.0
+            }
             robot.shooter.updateRpm(timeKeep.deltaTime)
             panelsTelemetry.addData("currentRpm Rhino", robot.shooter.currentRpm)
             panelsTelemetry.addData("targetRpm Rhino", TestConfig.targetRpm)
