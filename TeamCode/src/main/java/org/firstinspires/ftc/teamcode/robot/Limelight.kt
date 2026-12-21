@@ -1,12 +1,9 @@
 package org.firstinspires.ftc.teamcode.robot
 
-import com.pedropathing.ftc.FTCCoordinates
-import com.pedropathing.ftc.PoseConverter
-import com.pedropathing.geometry.PedroCoordinates
-import com.pedropathing.geometry.Pose
+import com.pedropathing.math.Pose
+import org.firstinspires.ftc.teamcode.library.ftcToPedro
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D
 
 class Limelight(
     val camera: Limelight3A,
@@ -42,13 +39,12 @@ class Limelight(
         val variance = result.stddevMt1
 
         val pose = botpose.position.unit.run {
-            Pose(
+            ftcToPedro(
                 toInches(botpose.position.x),
                 toInches(botpose.position.y),
-                botpose.orientation.getYaw(AngleUnit.RADIANS),
-                FTCCoordinates.INSTANCE
+                botpose.orientation.getYaw(AngleUnit.RADIANS)
             )
-        }.getAsCoordinateSystem(PedroCoordinates.INSTANCE)
+        }
 
         val timestamp = result.controlHubTimeStamp
 
@@ -81,19 +77,10 @@ class Limelight(
             return
         }
 
-        val ftcPose = Pose2D(
-            pose.position.unit,
-            pose.position.x,
-            pose.position.y,
-            AngleUnit.RADIANS,
+        limelightPose = ftcToPedro(
+            pose.position.unit.toInches(pose.position.x),
+            pose.position.unit.toInches(pose.position.y),
             pose.orientation.getYaw(AngleUnit.RADIANS)
-        )
-
-        limelightPose = PoseConverter.pose2DToPose(
-            ftcPose,
-            FTCCoordinates.INSTANCE
-        ).getAsCoordinateSystem(
-            PedroCoordinates.INSTANCE
         )
         limelightPoseValid = true
     }

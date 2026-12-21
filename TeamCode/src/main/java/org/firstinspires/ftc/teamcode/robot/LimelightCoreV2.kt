@@ -2,9 +2,8 @@ package org.firstinspires.ftc.teamcode.robot
 
 import com.bylazar.configurables.annotations.Configurable
 import com.bylazar.telemetry.TelemetryManager
-import com.pedropathing.ftc.FTCCoordinates
-import com.pedropathing.geometry.PedroCoordinates
-import com.pedropathing.geometry.Pose
+import com.pedropathing.math.Pose
+import org.firstinspires.ftc.teamcode.library.ftcToPedro
 import com.qualcomm.hardware.limelightvision.LLResult
 import com.qualcomm.hardware.limelightvision.LLResultBuilder
 import com.qualcomm.hardware.limelightvision.Limelight3A
@@ -40,10 +39,10 @@ class LimelightCoreV2(
     private var _freshResult = false
     val freshResult by ::_freshResult
 
-    private var _botPose = Pose()
+    private var _botPose = Pose.zero()
     val botPose by ::_botPose
 
-    private var _botPoseFiltered = Pose()
+    private var _botPoseFiltered = Pose.zero()
     val botPoseFiltered by ::_botPoseFiltered
 
     private var _freshBotPose = false
@@ -61,13 +60,12 @@ class LimelightCoreV2(
     private fun updateBotpose(result: LLResult) {
         val pose3d = result.botpose ?: return
         val pedroPose = pose3d.position.unit.run {
-            Pose(
+            ftcToPedro(
                 toInches(pose3d.position.x),
                 toInches(pose3d.position.y),
-                pose3d.orientation.getYaw(AngleUnit.RADIANS),
-                FTCCoordinates.INSTANCE
+                pose3d.orientation.getYaw(AngleUnit.RADIANS)
             )
-        }.getAsCoordinateSystem(PedroCoordinates.INSTANCE)
+        }
         _botPose = pedroPose
         filterBotpose(pedroPose)
         _freshBotPose = true
@@ -75,10 +73,9 @@ class LimelightCoreV2(
 
     private fun filterBotpose(pose: Pose) {
         _botPoseFiltered = Pose(
-            LLCore2.botposeXFilter.estimate(pose.x),
-            LLCore2.botposeYFilter.estimate(pose.y),
-            LLCore2.botposeHFilter.estimate(pose.heading),
-            pose.coordinateSystem
+            LLCore2.botposeXFilter.estimate(pose.x()),
+            LLCore2.botposeYFilter.estimate(pose.y()),
+            LLCore2.botposeHFilter.estimate(pose.heading())
         )
     }
 
@@ -116,14 +113,14 @@ class LimelightCoreV2(
             addData("tx deg", txDeg)
             addData("tx filtered", txDegFiltered)
             botPose.apply {
-                addData("botpose x", x)
-                addData("botpose y", y)
-                addData("botpose heading", heading)
+                addData("botpose x", x())
+                addData("botpose y", y())
+                addData("botpose heading", heading())
             }
             botPoseFiltered.apply {
-                addData("botpose filtered x", x)
-                addData("botpose filtered y", y)
-                addData("botpose filtered heading", heading)
+                addData("botpose filtered x", x())
+                addData("botpose filtered y", y())
+                addData("botpose filtered heading", heading())
             }
         }
     }

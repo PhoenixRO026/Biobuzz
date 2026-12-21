@@ -1,9 +1,10 @@
 package com.pedropathing.localization;
 
-import com.pedropathing.geometry.Pose;
-import com.pedropathing.math.MathFunctions;
+import com.pedropathing.math.Pose;
+import com.pedropathing.utils.Angle;
 import com.pedropathing.math.Matrix;
-import com.pedropathing.math.Vector;
+import com.pedropathing.math.Velocity;
+import com.pedropathing.math.Twist;
 
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -11,11 +12,11 @@ import java.util.TreeMap;
 public class FusionLocalizer implements Localizer {
     private static class KalmanState {
         Pose pose;
-        Pose twist;
+        Velocity twist;
         Pose relativeTransform;
         Matrix covariance;
 
-        public KalmanState(Pose pose, Pose twist, Pose relativeTransform, Matrix covariance) {
+        public KalmanState(Pose pose, Velocity twist, Pose relativeTransform, Matrix covariance) {
             this.pose = pose;
             this.twist = twist;
             this.relativeTransform = relativeTransform;
@@ -27,7 +28,7 @@ public class FusionLocalizer implements Localizer {
     private final Localizer deadReckoning;
     private Pose currentRawPose;
     private Pose currentPosition;
-    private Pose currentVelocity;
+    private Velocity currentVelocity;
     private Pose currentRelativeTransform;
     private Matrix P; //State Covariance
     private final Matrix Q; //Process Noise Covariance
@@ -44,27 +45,27 @@ public class FusionLocalizer implements Localizer {
             int bufferSize
     ) {
         this.deadReckoning = deadReckoning;
-        this.currentPosition = new Pose();
-        currentRawPose = new Pose();
+        this.currentPosition = Pose.zero();
+        currentRawPose = Pose.zero();
 
         //Standard Deviations for Kalman Filter
         this.P = Matrix.diag(
-                Math.max(initialCovariance.getX(), EPSILON),
-                Math.max(initialCovariance.getY(), EPSILON),
-                Math.max(initialCovariance.getHeading(), EPSILON)
+                Math.max(initialCovariance.x(), EPSILON),
+                Math.max(initialCovariance.y(), EPSILON),
+                Math.max(initialCovariance.heading(), EPSILON)
         );
         this.Q = Matrix.diag(
-                Math.max(processVariance.getX(), EPSILON),
-                Math.max(processVariance.getY(), EPSILON),
-                Math.max(processVariance.getHeading(), EPSILON)
+                Math.max(processVariance.x(), EPSILON),
+                Math.max(processVariance.y(), EPSILON),
+                Math.max(processVariance.heading(), EPSILON)
         );
         this.R = Matrix.diag(
-                Math.max(measurementVariance.getX(), EPSILON),
-                Math.max(measurementVariance.getY(), EPSILON),
-                Math.max(measurementVariance.getHeading(), EPSILON)
+                Math.max(measurementVariance.x(), EPSILON),
+                Math.max(measurementVariance.y(), EPSILON),
+                Math.max(measurementVariance.heading(), EPSILON)
         );
         this.bufferSize = bufferSize;
-        history.put(0L, new KalmanState(currentPosition, new Pose(), currentRawPose, P));
+        history.put(0L, new KalmanState(currentPosition, Velocity.zero(), currentRawPose, P));
     }
 
     @Override
@@ -76,10 +77,10 @@ public class FusionLocalizer implements Localizer {
         lastUpdateTime = now;
 
         //Updates twist, note that the dead reckoning localizer returns world-frame twist
-        currentVelocity = deadReckoning.getVelocity();
+        currentVelocity = deadReckoning.velocity();
 
         //Update the pose estimate based on dead reckoning pose transformation
-        Pose rawPose = deadReckoning.getPose();
+        Pose rawPose = deadReckoning.pose();
         currentRelativeTransform = compose(invert(currentRawPose), rawPose);
 
         //Update Kalman states
@@ -114,11 +115,11 @@ public class FusionLocalizer implements Localizer {
      *
      * @param dt the time step Δt in seconds
      */
-    private Matrix updateCovariance(Matrix P, Pose pose, Pose twist, double dt) {
-        Pose bodyTwist = twist.rotate(-pose.getHeading(), false);
-        double dist_x = Math.abs(bodyTwist.getX() * dt);
-        double dist_y = Math.abs(bodyTwist.getY() * dt);
-        double dist_theta = Math.abs(bodyTwist.getHeading() * dt);
+    private Matrix updateCovariance(Matrix P, Pose pose, Velocity twist, double dt) {
+        Twist bodyTwist = twist.toTwist(pose.heading());
+        double dist_x = Math.abs(bodyTwist.vx * dt);
+        double dist_y = Math.abs(bodyTwist.vy * dt);
+        double dist_theta = Math.abs(bodyTwist.omega * dt);
 
         double q_x = Q.get(0, 0);
         double q_y = Q.get(1, 1);
@@ -130,10 +131,10 @@ public class FusionLocalizer implements Localizer {
                 dist_theta * q_theta
         );
 
-        Matrix rotation = Matrix.createRotation(pose.getHeading());
-        Matrix worldQ = rotation.times(bodyQ).times(rotation.transposed());
+        Matrix rotation = Matrix.rotationTransform(pose.heading());
+        Matrix worldQ = rotation.times(bodyQ).times(rotation.transpose());
         P = P.plus(worldQ);
-        clampCovariance(P);
+        P = P.clampDiagonals(EPSILON);
         return P;
     }
 
@@ -159,8 +160,8 @@ public class FusionLocalizer implements Localizer {
      */
     public void addMeasurement(Pose measuredPose, long timestamp, Pose measurementVariance) {
         Matrix measurementR = measurementVariance == null ? R :
-                Matrix.diag(measurementVariance.getX(), measurementVariance.getY(), measurementVariance.getHeading());
-        clampCovariance(measurementR);
+                Matrix.diag(measurementVariance.x(), measurementVariance.y(), measurementVariance.heading());
+        measurementR = measurementR.clampDiagonals(EPSILON);
         // Reject if timestamp is outside our poseHistory time window
         if (history.isEmpty() || timestamp < history.firstKey() || timestamp > history.lastKey())
             return;
@@ -170,17 +171,17 @@ public class FusionLocalizer implements Localizer {
         Pose pastPose = interpolatedData.pose;
 
         if (pastPose == null)
-            pastPose = getPose();
+            pastPose = currentPosition;
 
         // Measurement residual y = z - x
-        boolean measX = !Double.isNaN(measuredPose.getX());
-        boolean measY = !Double.isNaN(measuredPose.getY());
-        boolean measH = !Double.isNaN(measuredPose.getHeading());
+        boolean measX = !Double.isNaN(measuredPose.x());
+        boolean measY = !Double.isNaN(measuredPose.y());
+        boolean measH = !Double.isNaN(measuredPose.heading());
 
         Matrix y = new Matrix(new double[][]{
-                {measX ? measuredPose.getX() - pastPose.getX() : 0},
-                {measY ? measuredPose.getY() - pastPose.getY() : 0},
-                {measH ? MathFunctions.normalizeAngleSigned(measuredPose.getHeading() - pastPose.getHeading()) : 0}
+                {measX ? measuredPose.x() - pastPose.x() : 0},
+                {measY ? measuredPose.y() - pastPose.y() : 0},
+                {measH ? Angle.normalizeSigned(measuredPose.heading() - pastPose.heading()) : 0}
         });
 
         // Measurement mask M
@@ -199,25 +200,25 @@ public class FusionLocalizer implements Localizer {
         // Apply gain K = P * (P + R)^(-1)
         Matrix S_inv = invert(S);
         if (S_inv == null) return;
-        Matrix K = Pm.multiply(S_inv);
+        Matrix K = Pm.times(S_inv);
 
         // Apply mask
-        K = M.multiply(K);
-        y = M.multiply(y);
+        K = M.times(K);
+        y = M.times(y);
 
         // State update
-        Matrix Ky = K.multiply(y);
+        Matrix Ky = K.times(y);
         Pose updatedPast = new Pose(
-                pastPose.getX() + Ky.get(0, 0),
-                pastPose.getY() + Ky.get(1, 0),
-                MathFunctions.normalizeAngle(pastPose.getHeading() + Ky.get(2, 0))
+                pastPose.x() + Ky.get(0, 0),
+                pastPose.y() + Ky.get(1, 0),
+                Angle.normalize(pastPose.heading() + Ky.get(2, 0))
         );
 
         // Joseph-form covariance update
         Matrix I = Matrix.identity(3);
         Matrix IK = I.minus(K);
-        Matrix cov = IK.multiply(Pm).multiply(IK.transposed()).plus(K.multiply(measurementR).multiply(K.transposed()));
-        clampCovariance(cov);
+        Matrix cov = IK.times(Pm).times(IK.transpose()).plus(K.times(measurementR).times(K.transpose()));
+        cov = cov.clampDiagonals(EPSILON);
         history.put(timestamp, new KalmanState(updatedPast, interpolatedData.twist, interpolatedData.relativeTransform, cov));
 
         // Forward propagate pose + covariance
@@ -226,8 +227,8 @@ public class FusionLocalizer implements Localizer {
 
         for (NavigableMap.Entry<Long, KalmanState> entry : history.tailMap(timestamp, false).entrySet()) {
             long t = entry.getKey();
-            Pose twist = entry.getValue().twist;
-            if (twist == null) twist = getVelocity();
+            Velocity twist = entry.getValue().twist;
+            if (twist == null) twist = velocity();
 
             double dt = (t - prevTime) / 1e9;
 
@@ -251,54 +252,40 @@ public class FusionLocalizer implements Localizer {
 
         KalmanState lower = history.get(lowerKey);
         KalmanState upper = history.get(upperKey);
-        Pose[] lowerKalmanState = new Pose[] {lower.pose, lower.twist, lower.relativeTransform};
-        Pose[] upperKalmanState = new Pose[] {upper.pose, upper.twist, upper.relativeTransform};
-
         double ratio = (double) (timestamp - lowerKey) / (upperKey - lowerKey);
-
-        Pose[] interpolData = new Pose[3];
-        for (int i = 0; i < interpolData.length - 1; i++) {
-            Pose lowerPose = lowerKalmanState[i];
-            Pose upperPose = upperKalmanState[i];
-            double x = lowerPose.getX() + ratio * (upperPose.getX() - lowerPose.getX());
-            double y = lowerPose.getY() + ratio * (upperPose.getY() - lowerPose.getY());
-            double headingDiff = MathFunctions.getSmallestAngleDifference(upperPose.getHeading(), lowerPose.getHeading());
-            double heading = MathFunctions.normalizeAngle(lowerPose.getHeading() + ratio * headingDiff);
-            interpolData[i] = new Pose(x, y, heading);
-        }
-        interpolData[2] = interpolateTransform(lowerKalmanState[2], upperKalmanState[2], ratio);
-
-        return new KalmanState(interpolData[0], interpolData[1], interpolData[2], lower.covariance);
+        Velocity v = lower.twist.scale(1 - ratio).plus(upper.twist.scale(ratio));
+        return new KalmanState(Pose.interpolate(lower.pose, upper.pose, ratio), v,
+                interpolateTransform(lower.relativeTransform, upper.relativeTransform, ratio), lower.covariance);
     }
 
     public static Pose invert(Pose pose) {
-        double cos = Math.cos(pose.getHeading());
-        double sin = Math.sin(pose.getHeading());
+        double cos = Math.cos(pose.heading());
+        double sin = Math.sin(pose.heading());
 
-        double x = -pose.getX() * cos - pose.getY() * sin;
-        double y =  pose.getX() * sin - pose.getY() * cos;
-        double h = -pose.getHeading();
+        double x = -pose.x() * cos - pose.y() * sin;
+        double y =  pose.x() * sin - pose.y() * cos;
+        double h = -pose.heading();
 
         return new Pose(x, y, h);
     }
 
     public static Pose compose(Pose a, Pose b) {
-        double cos = Math.cos(a.getHeading());
-        double sin = Math.sin(a.getHeading());
+        double cos = Math.cos(a.heading());
+        double sin = Math.sin(a.heading());
 
-        double x = a.getX() + b.getX() * cos - b.getY() * sin;
-        double y = a.getY() + b.getX() * sin + b.getY() * cos;
-        double h = MathFunctions.normalizeAngle(a.getHeading() + b.getHeading());
+        double x = a.x() + b.x() * cos - b.y() * sin;
+        double y = a.y() + b.x() * sin + b.y() * cos;
+        double h = Angle.normalize(a.heading() + b.heading());
 
         return new Pose(x, y, h);
     }
 
     public static Pose interpolateTransform(Pose a, Pose b, double ratio) {
         //Linear interpolation in twist space
-        double dx = a.getX() + ratio * (b.getX() - a.getX());
-        double dy = a.getY() + ratio * (b.getY() - a.getY());
-        double headingDiff = MathFunctions.getSmallestAngleDifference(b.getHeading(), a.getHeading());
-        double dtheta = MathFunctions.normalizeAngle(a.getHeading() + ratio * headingDiff);
+        double dx = a.x() + ratio * (b.x() - a.x());
+        double dy = a.y() + ratio * (b.y() - a.y());
+        double headingDiff = Angle.smallestDifference(b.heading(), a.heading());
+        double dtheta = Angle.normalize(a.heading() + ratio * headingDiff);
 
         //Exponential map back to SE(2)
         double eps = 1e-4;
@@ -322,76 +309,35 @@ public class FusionLocalizer implements Localizer {
         return new Pose(x, y, dtheta);
     }
 
-    private void clampCovariance(Matrix P) {
-        for (int i = 0; i < 3; i++) {
-            double v = P.get(i, i);
-            if (v < EPSILON) {
-                P.set(i, i, EPSILON);
-            }
+    private static Matrix invert(Matrix matrix) {
+        try {
+            return matrix.invert();
+        } catch (IllegalArgumentException singular) {
+            return null;
         }
     }
 
-    private static Matrix invert(Matrix matrix) {
-        if (matrix.getRows() != matrix.getColumns()) return null;
-
-        Matrix I = Matrix.identity(matrix.getRows());
-        Matrix[] r = Matrix.rref(matrix, I);
-
-        if (!r[0].equals(I)) return null;
-        return r[1];
+    @Override
+    public MotionState state() {
+        return deadReckoning.state().withPose(currentPosition);
     }
 
     @Override
-    public Pose getPose() { return currentPosition; }
-
-    @Override
-    public Pose getVelocity() {
-        return currentVelocity != null ? currentVelocity : deadReckoning.getVelocity();
+    public void reset() {
+        deadReckoning.reset();
+        resetHistory(deadReckoning.pose());
     }
 
     @Override
-    public Vector getVelocityVector() { return getVelocity().getAsVector(); }
-
-    @Override
-    public void setStartPose(Pose setStart) {
-        deadReckoning.setStartPose(setStart);
-        history.put(0L, new KalmanState(setStart, new Pose(), setStart, P));
-        currentPosition = setStart;
-        currentRawPose = setStart;
+    public void setPose(Pose pose) {
+        deadReckoning.setPose(pose);
+        resetHistory(pose);
     }
 
-    @Override
-    public void setPose(Pose setPose) {
-        currentPosition = setPose;
-        deadReckoning.setPose(setPose);
-        currentRawPose = setPose;
-
-        if (!history.isEmpty())
-            history.lastEntry().getValue().pose = setPose;
-        else
-            setStartPose(setPose);
-    }
-
-    @Override
-    public double getTotalHeading() { return currentPosition.getHeading(); }
-
-    @Override
-    public double getForwardMultiplier() { return deadReckoning.getForwardMultiplier(); }
-
-    @Override
-    public double getLateralMultiplier() { return deadReckoning.getLateralMultiplier(); }
-
-    @Override
-    public double getTurningMultiplier() { return deadReckoning.getTurningMultiplier(); }
-
-    @Override
-    public void resetIMU() throws InterruptedException { deadReckoning.resetIMU(); }
-
-    @Override
-    public double getIMUHeading() { return deadReckoning.getIMUHeading(); }
-
-    @Override
-    public boolean isNAN() {
-        return Double.isNaN(currentPosition.getX()) || Double.isNaN(currentPosition.getY()) || Double.isNaN(currentPosition.getHeading());
+    private void resetHistory(Pose pose) {
+        history.clear();
+        currentPosition = currentRawPose = pose;
+        currentVelocity = Velocity.zero();
+        history.put(0L, new KalmanState(pose, currentVelocity, Pose.zero(), P));
     }
 }

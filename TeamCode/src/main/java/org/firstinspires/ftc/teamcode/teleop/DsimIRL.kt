@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.teleop
 
 import com.bylazar.telemetry.PanelsTelemetry
-import com.pedropathing.geometry.Pose
+import com.pedropathing.math.Pose
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
@@ -41,7 +41,7 @@ open class DsimIRL : LinearOpMode() {
 
         var driverCommand : Command? = null
 
-        robot.follower.startTeleopDrive()
+        robot.follower.manual(0.0, 0.0, 0.0)
         robot.shooter.closeFinger()
         robot.shooter.turretGoToAngle(0.5)
         robot.intake.rampUp()
@@ -114,7 +114,7 @@ open class DsimIRL : LinearOpMode() {
             panelsTelemetry.addData("calculated rpm", targetRpm)
             panelsTelemetry.addLine("-----------------------------------------")
             panelsTelemetry.addData("turret heading error", robot.limelight.headingErrorDeg)
-            panelsTelemetry.addData("robot heading", Math.toDegrees(robot.follower.pose.heading))
+            panelsTelemetry.addData("robot heading", Math.toDegrees(robot.follower.pose().heading()))
             panelsTelemetry.addData("turret heading", robot.shooter.turretAngle)
             panelsTelemetry.addData("needed angle", robot.neededTurretAngle(side))
             panelsTelemetry.addData("turret position", robot.shooter.servo1.position)

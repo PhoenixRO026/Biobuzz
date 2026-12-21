@@ -17,7 +17,7 @@ class Drive(
     private var headingOffset = 0.0
 
     val heading: Double
-        get() = follower.heading - headingOffset
+        get() = follower.pose().heading() - headingOffset
 
     var distanceFromGoal = 0.0
 
@@ -25,25 +25,19 @@ class Drive(
         get() = if (isSlowMode) DriveConfig.slowSpeed else 1.0
 
     fun resetFieldCentric() {
-        headingOffset = follower.heading
+        headingOffset = follower.pose().heading()
     }
 
     fun driveFieldCentric(forward: Double, strafe: Double, rotate: Double) {
-        follower.setTeleOpDrive(
-            forward * currentSpeed,
-            strafe * currentSpeed,
-            rotate * currentSpeed,
-            false,
-            headingOffset
+        val angle = heading
+        driveRobotCentric(
+            forward * cos(angle) + strafe * sin(angle),
+            strafe * cos(angle) - forward * sin(angle),
+            rotate
         )
     }
 
     fun driveRobotCentric(forward: Double, strafe: Double, rotate: Double) {
-        follower.setTeleOpDrive(
-            forward * currentSpeed,
-            strafe * currentSpeed,
-            rotate * currentSpeed,
-            true
-        )
+        follower.manual(forward * currentSpeed, strafe * currentSpeed, rotate * currentSpeed)
     }
 }

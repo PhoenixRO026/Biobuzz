@@ -6,8 +6,8 @@ import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.sequential
-import com.pedropathing.math.MathFunctions
 import com.qualcomm.robotcore.hardware.DcMotorEx
+import com.qualcomm.robotcore.hardware.DcMotorSimple
 import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.hardware.VoltageSensor
 import org.firstinspires.ftc.teamcode.library.controller.PIDController
@@ -54,7 +54,13 @@ class Shooter(
 
     var targetRpm = 0.0
     var autoRpm = 0.0
-    val currentRpm get() = -motorEncoder.velocity * 60.0 / 28
+    // The flywheel encoder is plugged into motorLF. Undo the SDK drive direction
+    // adjustment so changing wheel direction never reverses shooter feedback.
+    val currentRpm: Double
+        get() {
+            val sign = if (motorEncoder.direction == DcMotorSimple.Direction.REVERSE) -1.0 else 1.0
+            return sign * motorEncoder.velocity * 60.0 / 28
+        }
 
     var shooterPower
         get() = motor.power
@@ -134,12 +140,11 @@ class Shooter(
 
     fun neededRpm(distance: Double) : Double {
         if (distance < 270) {
-            autoRpm = MathFunctions.clamp(
+            autoRpm = (
                 -0.0208476 * distance.pow(2) +
                         11.85304 * distance +
-                        2053.49282,
-                0.0, 6000.0
-            )
+                        2053.49282
+            ).coerceIn(0.0, 6000.0)
         }
         else {
             autoRpm = when (distance) {

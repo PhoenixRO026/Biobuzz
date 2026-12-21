@@ -10,7 +10,7 @@ import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.localization.FusionLocalizer
-import com.pedropathing.geometry.Pose
+import com.pedropathing.math.Pose
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.DcMotor
@@ -47,7 +47,7 @@ class Robot(
     val convertLook: Style = Style(
         "", "#070ff5", 0.75
     )
-    val fusionLocalizer = follower.poseTracker.localizer as? FusionLocalizer
+    val fusionLocalizer = follower.localizer as? FusionLocalizer
 
     fun updateFusion() {
         if (fusionLocalizer == null) return
@@ -58,7 +58,7 @@ class Robot(
     }
 
     fun rememberPose() {
-        AutoMemory.lastAutoPose = follower.pose
+        AutoMemory.lastAutoPose = follower.pose()
     }
 
     // return true if it has a target and doesnt need odometry aiming
@@ -89,8 +89,8 @@ class Robot(
         val servoTurret1 = hardwareMap.get(Servo::class.java, "turretServoLeft")
         val servoTurret2 = hardwareMap.get(Servo::class.java, "turretServoRight")
 
+        // motorLF powers the front-left wheel, but its encoder port reads the shooter.
         val motorLF = hardwareMap.get(DcMotorEx::class.java, "motorLF")
-        motorLF.direction = DcMotorSimple.Direction.REVERSE
         val voltageSensor = hardwareMap.voltageSensor.iterator().next()
 
 
@@ -150,10 +150,10 @@ class Robot(
 
     fun distanceFromGoal(side : Alliance) : Double {
         val goal : Pose
-        val pos = follower.pose
+        val pos = follower.pose()
 
         if (side == Alliance.RED) {
-            if (pos.y > 72.0) {
+            if (pos.y() > 72.0) {
                 goal = RedGoalTop
             }
             else {
@@ -161,7 +161,7 @@ class Robot(
             }
         }
         else {
-            if (pos.y > 72.0) {
+            if (pos.y() > 72.0) {
                 goal = BlueGoalTop
             }
             else {
@@ -169,7 +169,7 @@ class Robot(
             }
         }
 
-        val d = sqrt((pos.x - goal.x).pow(2) + (pos.y - goal.y).pow(2)) * 2.54 - 12
+        val d = sqrt((pos.x() - goal.x()).pow(2) + (pos.y() - goal.y()).pow(2)) * 2.54 - 12
         drive.distanceFromGoal = d
         return d
     }
@@ -184,10 +184,10 @@ class Robot(
 
     fun neededTurretAngle(side : Alliance) : Double {
         val goal : Pose
-        val pos = follower.pose
+        val pos = follower.pose()
 
         if (side == Alliance.RED) {
-            if (pos.y > 72.0) {
+            if (pos.y() > 72.0) {
                 goal = RedGoalTop
             }
             else {
@@ -195,7 +195,7 @@ class Robot(
             }
         }
         else {
-            if (pos.y > 72.0) {
+            if (pos.y() > 72.0) {
                 goal = BlueGoalTop
             }
             else {
@@ -204,16 +204,16 @@ class Robot(
         }
 
 
-        val robotHeading = Math.toDegrees(follower.pose.heading)
+        val robotHeading = Math.toDegrees(follower.pose().heading())
 
 
         val normalAngle = 180.0 * robotHeading.sign * (-1) + robotHeading
         val offset = 67.026.mmToInch()
 
-        val newRobotPose = Pose(follower.pose.x + offset * cos(normalAngle.degToRad()), follower.pose.y + offset * sin(normalAngle.degToRad()), robotHeading)
+        val newRobotPose = Pose(follower.pose().x() + offset * cos(normalAngle.degToRad()), follower.pose().y() + offset * sin(normalAngle.degToRad()), follower.pose().heading())
 
-        val dx = goal.x - newRobotPose.x
-        val dy = goal.y - newRobotPose.y
+        val dx = goal.x() - newRobotPose.x()
+        val dy = goal.y() - newRobotPose.y()
 
         val robotAngle = Math.toDegrees(atan2(dy, dx))
 
