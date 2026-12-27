@@ -82,7 +82,7 @@ dependencies {
     implementation ("com.acmerobotics.roadrunner:actions:1.0.1"){
         exclude group: "com.acmerobotics.dashboard"
     }
-    implementation "com.acmerobotics.slothboard:dashboard:0.3.2+0.6.0"
+    // Slothboard dashboard omitted after a startup bind failure on the Control Hub.
 
     implementation ('com.github.ProNoob1029.PsiKit:core:0.2.0-beta1-ex5'){
         exclude group: "com.acmerobotics.dashboard"
@@ -92,4 +92,14 @@ dependencies {
     }
 
     implementation("dev.frozenmilk.sinister:Sloth:0.3.2")
+}
+
+// Legacy Road Runner code requires the optional dashboard. Source files are retained.
+android.sourceSets.main.java {
+    exclude '**/roadrunner/**'
+    exclude '**/PoseFilter.kt'
+}
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    exclude '**/roadrunner/**'
+    exclude '**/PoseFilter.kt'
 }
