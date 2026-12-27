@@ -8,12 +8,12 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple
 @Utility
 class MotorDirection : LinearOpMode() {
     override fun runOpMode() {
-        val motorLF = hardwareMap.get(DcMotorEx::class.java, "leftFront")
+        val motorLF = hardwareMap.get(DcMotorEx:: class.java, "leftFront")
         val motorLB = hardwareMap.get(DcMotorEx::class.java, "leftBack")
         val motorRB = hardwareMap.get(DcMotorEx::class.java, "rightBack")
         val motorRF = hardwareMap.get(DcMotorEx::class.java, "rightFront")
 
-        motorLF.direction = DcMotorSimple.Direction.FORWARD
+        motorLF. direction = DcMotorSimple.Direction.FORWARD
         motorLB.direction = DcMotorSimple.Direction.FORWARD
         motorRB.direction = DcMotorSimple.Direction.REVERSE
         motorRF.direction = DcMotorSimple.Direction.REVERSE
