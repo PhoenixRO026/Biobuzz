@@ -23,7 +23,7 @@ class Intake(
     fun stopIntakeCommand() : Command = instant { stopIntake() }
     fun reverseIntakeCommand() : Command = instant { reverseIntake() }
 
-    fun rampUp() { rampServo.position = 1.0 }
+    fun rampUp() { rampServo.position = 0.7906 }
     fun rampDown() { rampServo.position = 0.1 }
 
     fun rampUpCommand() : Command = instant { rampUp() }

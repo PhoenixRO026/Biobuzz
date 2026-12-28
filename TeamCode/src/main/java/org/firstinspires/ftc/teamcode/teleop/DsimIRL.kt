@@ -40,6 +40,7 @@ open class DsimIRL : LinearOpMode() {
         waitForStart()
 
         var driverCommand : Command? = null
+        var ejectStopAtNanos = 0L
 
         robot.follower.manual(0.0, 0.0, 0.0)
         robot.shooter.closeFinger()
@@ -64,7 +65,7 @@ open class DsimIRL : LinearOpMode() {
             robot.drive.driveFieldCentric(
                 -gamepad1.left_stick_y.toDouble(),
                 -gamepad1.left_stick_x.toDouble(),
-                gamepad1.right_stick_x.toDouble()
+                -gamepad1.right_stick_x.toDouble()
             )
             if (gamepad1.y) {
                 robot.drive.resetFieldCentric()
@@ -84,15 +85,30 @@ open class DsimIRL : LinearOpMode() {
             } else if (shootBalls.wasJustReleased()) {
                 robot.shootStop().schedule()
             } else if (intakeButton.wasJustPressed()) {
-                robot.intakeStartTeleCommand().schedule()
+                // Match TestDrive's direct motor control and avoid scheduling the
+                // intake sequence from this trigger path.
+                robot.shooter.closeFinger()
+                robot.intake.startIntake()
+                robot.transfer.startTransfer()
             } else if (intakeButton.wasJustReleased()){
-                robot.intakeStopTeleCommand().schedule()
+                robot.intake.stopIntake()
+                robot.transfer.stopTransfer()
+                robot.shooter.openFinger()
             }
 
 
 
             if (ejectBalls.wasJustPressed()) {
-                robot.ejectBalls().schedule()
+                robot.intake.reverseIntake()
+                robot.shooter.openFinger()
+                robot.transfer.reverseTransfer()
+                ejectStopAtNanos = System.nanoTime() + 500_000_000L
+            }
+
+            if (ejectStopAtNanos != 0L && System.nanoTime() >= ejectStopAtNanos) {
+                robot.intake.stopIntake()
+                robot.transfer.stopTransfer()
+                ejectStopAtNanos = 0L
             }
 
             robot.updateHeading(side)
